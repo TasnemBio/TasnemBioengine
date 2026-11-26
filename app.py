@@ -70,42 +70,80 @@ def load_or_generate_metrics(file_obj, p_thresh: float, seed_offset: int = 0) ->
                 file_obj.seek(0)
                 user_df = pd.read_csv(file_obj, sep=None, engine="python")
             except Exception as exc:
-                st.warning(f"تعذرت قراءة الملف المرفوع بدقة ({exc}). تم التحويل إلى بيانات الاختبار.")
+                st.warning(f"تعذرت قراءة الملف المرفوع بدقة ({exc}). التحويل إلى بيانات الاختبار.")
                 user_df = pd.DataFrame()
 
         if not user_df.empty:
-            n_rows = min(len(user_df), 20)
-            first_col = user_df.iloc[:n_rows, 0].astype(str).tolist()
-            sample_ids = [val if val.strip() else f"Sample_{i+1:02d}" for i, val in enumerate(first_col)]
+            user_df.columns = [str(c).strip() for c in user_df.columns]
+            id_col = user_df.columns[0]
+            ids = user_df[id_col].astype(str).str.strip().tolist()
 
-            align_rates = np.clip(
-                rng.normal(loc=93.5, scale=4.5, size=n_rows),
-                50.0,
-                99.8,
-            ).round(1)
-            uniq_rates = np.clip(
-                align_rates - rng.uniform(3.0, 9.0, size=n_rows),
-                35.0,
-                96.5,
-            ).round(1)
-            p_vals = np.clip(
-                rng.uniform(0.0005, 0.12, size=n_rows),
-                0.0001,
-                0.25,
-            ).round(4)
-            causes = [
-                "Flagged (< p-value)" if p < p_thresh else "Normal"
-                for p in p_vals
-            ]
+            # 1) إذا كان الملف يحتوي أعمدة DEG جاهزة مثل log2FoldChange و pvalue
+            cols_lower = {c.lower(): c for c in user_df.columns}
+            lfc_key = next((k for k in cols_lower if "log2foldchange" in k or "log2_fc" in k or "logfc" in k), None)
+            pval_key = next((k for k in cols_lower if k in ("pvalue", "p_value", "padj", "fdr")), None)
 
-            df_out = pd.DataFrame({
-                "Sample_ID": sample_ids,
-                "Alignment_Rate (%)": align_rates,
-                "Uniquely_Mapped (%)": uniq_rates,
-                "p_value": p_vals,
-                "Root_Cause": causes,
-            })
-            return df_out, f"بيانات الملف المرفوع ({file_obj.name})"
+            if lfc_key and pval_key:
+                lfc = pd.to_numeric(user_df[cols_lower[lfc_key]], errors="coerce").fillna(0.0).round(3)
+                p_vals = pd.to_numeric(user_df[cols_lower[pval_key]], errors="coerce").fillna(1.0).clip(0.0, 1.0).round(4)
+                status_col = ["Significant" if p < p_thresh else "Not Sig" for p in p_vals]
+                df_deg = pd.DataFrame({
+                    "Gene_or_ID": ids,
+                    "Log2_Fold_Change": lfc,
+                    "p_value": p_vals,
+                    "Status": status_col,
+                })
+                return df_deg, f"بيانات DEG الفعلية ({file_obj.name})"
+
+            # 2) إذا كان الملف يحتوي مجموعتي Control و Patient/AML/Case
+            ctrl_cols = [c for c in user_df.columns[1:] if any(k in c.lower() for k in ["ctrl", "control", "normal", "healthy", "ntc"])]
+            case_cols = [c for c in user_df.columns[1:] if any(k in c.lower() for k in ["patient", "aml", "case", "tumor", "disease", "kd"])]
+
+            for c in ctrl_cols + case_cols:
+                user_df[c] = pd.to_numeric(user_df[c], errors="coerce")
+
+            if ctrl_cols and case_cols:
+                c_vals = user_df[ctrl_cols].to_numpy(dtype=float)
+                t_vals = user_df[case_cols].to_numpy(dtype=float)
+
+                c_mean = np.nanmean(c_vals, axis=1)
+                t_mean = np.nanmean(t_vals, axis=1)
+                c_std = np.nanstd(c_vals, axis=1, ddof=1)
+                t_std = np.nanstd(t_vals, axis=1, ddof=1)
+
+                n_c = np.sum(~np.isnan(c_vals), axis=1)
+                n_t = np.sum(~np.isnan(t_vals), axis=1)
+
+                se = np.sqrt((np.where(n_c > 1, c_std**2 / np.maximum(n_c, 1), 0.0)) +
+                             (np.where(n_t > 1, t_std**2 / np.maximum(n_t, 1), 0.0)))
+                with np.errstate(divide="ignore", invalid="ignore"):
+                    t_stat = np.where(se > 0, (t_mean - c_mean) / se, 0.0)
+                    # تقريب p-value ثنائي الطرف للتوزيع الطبيعي عند عدم توفر scipy
+                    z = np.abs(t_stat)
+                    p_vals = np.clip(2.0 * np.exp(-0.717 * z - 0.416 * z**2), 1e-6, 1.0)
+                    lfc = np.log2((t_mean + 1e-6) / (c_mean + 1e-6))
+
+                direction = [
+                    "Up in Patient" if (fc > 0 and p < p_thresh) else ("Down in Patient" if (fc < 0 and p < p_thresh) else "Not Sig")
+                    for fc, p in zip(lfc, p_vals)
+                ]
+
+                df_expr = pd.DataFrame({
+                    "Gene": ids,
+                    "Control_Mean": np.round(c_mean, 2),
+                    "Patient_Mean": np.round(t_mean, 2),
+                    "Log2_Fold_Change": np.round(lfc, 3),
+                    "p_value": np.round(p_vals, 4),
+                    "Regulation": direction,
+                })
+                return df_expr, f"تحليل تعبير جيني فعلي ({file_obj.name})"
+
+            # 3) أي ملف جدول آخر له أعمدة رقمية
+            num_df = user_df.select_dtypes(include=[np.number])
+            if not num_df.empty:
+                df_num = num_df.copy()
+                df_num.insert(0, id_col, ids)
+                return df_num, f"بيانات الجدول المرفوع ({file_obj.name})"
 
     samples = [f"Sample_{i:02d}" for i in range(1, 13)]
     align_rates = [95.4, 94.0, 62.1, 96.2, 93.9, 95.1, 94.5, 93.2, 96.0, 92.8, 95.8, 94.1]
@@ -124,6 +162,7 @@ def load_or_generate_metrics(file_obj, p_thresh: float, seed_offset: int = 0) ->
         "Root_Cause": causes,
     })
     return df_default, "عينة اختبار افتراضية"
+    
 
 
 if st.sidebar.button("🚀 تشغيل المحرك الذاتي الشامل (Full Pipeline)"):
