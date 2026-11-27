@@ -58,7 +58,7 @@ uploaded_file = st.sidebar.file_uploader(
 
 def load_or_generate_metrics(file_obj, p_thresh: float, seed_offset: int = 0) -> tuple[pd.DataFrame, str]:
     rng = np.random.default_rng(42 + seed_offset)
-             if file_obj is not None:
+ if file_obj is not None:
             file_name = file_obj.name.lower()
             default_sep = "\t" if file_name.endswith(".tsv") else ","
             raw_bytes = file_obj.getvalue()
@@ -67,7 +67,7 @@ def load_or_generate_metrics(file_obj, p_thresh: float, seed_offset: int = 0) ->
 
             for enc in ("utf-8", "utf-8-sig", "utf-16", "utf-16-le", "utf-16-be", "cp1252", "latin1"):
                 try:
-                    decoded_text = raw_bytes.decode(enc)
+            decoded_text = raw_bytes.decode(enc)
                 except Exception:
                     continue
 
