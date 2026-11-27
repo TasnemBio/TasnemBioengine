@@ -159,24 +159,23 @@ if file_obj is not None:
                 df_num = num_df.copy()
                 df_num.insert(0, id_col, ids)
                 return df_num, f"بيانات الجدول المرفوع ({file_obj.name})"
+                samples = [f"Sample_{i:02d}" for i in range(1, 13)]
+                align_rates = [95.4, 94.0, 62.1, 96.2, 93.9, 95.1, 94.5, 93.2, 96.0, 92.8, 95.8, 94.1]
+                uniq_rates = [88.2, 87.3, 45.0, 89.1, 85.4, 88.0, 86.9, 84.2, 89.5, 83.9, 88.7, 86.1]
+                p_vals = [0.041, 0.052, 0.002, 0.078, 0.014, 0.019, 0.025, 0.031, 0.084, 0.066, 0.012, 0.049]
+                causes = [
+                "Flagged (< p-value)" if p < p_thresh else "Normal"
+                for p in p_vals
+                ]
 
-    samples = [f"Sample_{i:02d}" for i in range(1, 13)]
-    align_rates = [95.4, 94.0, 62.1, 96.2, 93.9, 95.1, 94.5, 93.2, 96.0, 92.8, 95.8, 94.1]
-    uniq_rates = [88.2, 87.3, 45.0, 89.1, 85.4, 88.0, 86.9, 84.2, 89.5, 83.9, 88.7, 86.1]
-    p_vals = [0.041, 0.052, 0.002, 0.078, 0.014, 0.019, 0.025, 0.031, 0.084, 0.066, 0.012, 0.049]
-    causes = [
-        "Flagged (< p-value)" if p < p_thresh else "Normal"
-        for p in p_vals
-    ]
-
-    df_default = pd.DataFrame({
+                df_default = pd.DataFrame({
         "Sample_ID": samples,
         "Alignment_Rate (%)": align_rates,
         "Uniquely_Mapped (%)": uniq_rates,
         "p_value": p_vals,
         "Root_Cause": causes,
     })
-    return df_default, "عينة اختبار افتراضية"
+                return df_default, "عينة اختبار افتراضية"
     
 
 
