@@ -108,7 +108,7 @@ if file_obj is not None:
                     "p_value": p_vals,
                     "Status": status_col,
                 })
-            return df_deg, f"بيانات DEG الفعلية ({file_obj.name})"
+       return df_deg, f"بيانات DEG الفعلية ({file_obj.name})"
 
             # 2) إذا كان الملف يحتوي مجموعتي Control و Patient/AML/Case
             ctrl_cols = [c for c in user_df.columns[1:] if any(k in c.lower() for k in ["ctrl", "control", "normal", "healthy", "ntc"])]
