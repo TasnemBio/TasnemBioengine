@@ -217,10 +217,11 @@ if st.sidebar.button("🚀 تشغيل المحرك الذاتي الشامل (Fu
         st.dataframe(results_df, use_container_width=True)
         st.bar_chart(results_df.set_index("Gene_or_ID")[["Log2_Fold_Change"]])
     else:
-        m1.metric("متوسط نسبة المحاذاة", f"{results_df['Alignment_Rate (%)'].mean():.1f}%")
-        m2.metric("متوسط التطابق الفريد", f"{results_df['Uniquely_Mapped (%)'].mean():.1f}%")
+        c1, c2, c3 = st.columns(3)
+        c1.metric("متوسط نسبة المحاذاة", f"{results_df['Alignment_Rate (%)'].mean():.1f}%")
+        c2.metric("متوسط التطابق الفريد", f"{results_df['Uniquely_Mapped (%)'].mean():.1f}%")
         flagged_count = int((results_df["Root_Cause"] != "Normal").sum())
-        m3.metric("العينات الملحوظة (< p)", f"{flagged_count} / {len(results_df)}")
+        c3.metric("العينات الملحوظة (< p)", f"{flagged_count} / {len(results_df)}")
 
         st.subheader(f"Genomic Alignment Metrics ({aligner_choice})")
         st.dataframe(results_df, use_container_width=True)
@@ -228,7 +229,6 @@ if st.sidebar.button("🚀 تشغيل المحرك الذاتي الشامل (Fu
         st.subheader("مقارنة معدلات المحاذاة والتطابق الفريد")
         chart_df = results_df.set_index("Sample_ID")[["Alignment_Rate (%)", "Uniquely_Mapped (%)"]]
         st.bar_chart(chart_df)
-
     csv_bytes = results_df.to_csv(index=False).encode("utf-8")
     st.download_button(
         label="⬇️ تحميل تقرير النتائج (CSV)",
