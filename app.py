@@ -89,7 +89,7 @@ if file_obj is not None:
                 st.warning("تعذرت قراءة الملف المرفوع بأي ترميز نصي قياسي. التحويل إلى بيانات الاختبار.")
                 user_df = pd.DataFrame()
             if not user_df.empty:
-            user_df.columns = [str(c).strip() for c in user_df.columns]
+                user_df.columns = [str(c).strip() for c in user_df.columns]
             id_col = user_df.columns[0]
             ids = user_df[id_col].astype(str).str.strip().tolist()
 
