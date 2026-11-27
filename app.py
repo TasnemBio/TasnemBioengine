@@ -194,18 +194,40 @@ if st.sidebar.button("🚀 تشغيل المحرك الذاتي الشامل (Fu
 
     st.caption(f"مصدر البيانات: {data_source} — عتبة p-value المحددة: {p_value_threshold}")
 
-    m1, m2, m3 = st.columns(3)
-    m1.metric("متوسط نسبة المحاذاة", f"{results_df['Alignment_Rate (%)'].mean():.1f}%")
-    m2.metric("متوسط التطابق الفريد", f"{results_df['Uniquely_Mapped (%)'].mean():.1f}%")
-    flagged_count = int((results_df["Root_Cause"] != "Normal").sum())
-    m3.metric("العينات الملحوظة (< p)", f"{flagged_count} / {len(results_df)}")
+    if "Log2_Fold_Change" in results_df.columns and "Patient_Mean" in results_df.columns:
+        sig_count = int((results_df["p_value"] < p_value_threshold).sum())
+        up_count = int((results_df["Regulation"] == "Up in Patient").sum())
+        m1.metric("متوسط تعبير المرضى", f"{results_df['Patient_Mean'].mean():.1f}")
+        m2.metric("الجينات ذات الدلالة (p < عتبة)", f"{sig_count} / {len(results_df)}")
+        m3.metric("مرتفعة في المرضى", f"{up_count}")
 
-    st.subheader(f"📊 Genomic Alignment Metrics ({aligner_choice})")
-    st.dataframe(results_df, use_container_width=True)
+        st.subheader(f"نتائج التعبير الجيني التفاضلي ({aligner_choice})")
+        st.dataframe(results_df, use_container_width=True)
 
-    st.subheader("📈 مقارنة معدلات المحاذاة والتطابق الفريد")
-    chart_df = results_df.set_index("Sample_ID")[["Alignment_Rate (%)", "Uniquely_Mapped (%)"]]
-    st.bar_chart(chart_df)
+        st.subheader("مقارنة متوسط التعبير (Control مقابل Patient)")
+        chart_df = results_df.set_index("Gene")[["Control_Mean", "Patient_Mean"]]
+        st.bar_chart(chart_df)
+    elif "Log2_Fold_Change" in results_df.columns:
+        sig_count = int((results_df["p_value"] < p_value_threshold).sum())
+        m1.metric("إجمالي الجينات / العناصر", f"{len(results_df)}")
+        m2.metric("العناصر ذات الدلالة", f"{sig_count}")
+        m3.metric("متوسط Log2_FC", f"{results_df['Log2_Fold_Change'].mean():.2f}")
+
+        st.subheader(f"نتائج DEG ({aligner_choice})")
+        st.dataframe(results_df, use_container_width=True)
+        st.bar_chart(results_df.set_index("Gene_or_ID")[["Log2_Fold_Change"]])
+    else:
+        m1.metric("متوسط نسبة المحاذاة", f"{results_df['Alignment_Rate (%)'].mean():.1f}%")
+        m2.metric("متوسط التطابق الفريد", f"{results_df['Uniquely_Mapped (%)'].mean():.1f}%")
+        flagged_count = int((results_df["Root_Cause"] != "Normal").sum())
+        m3.metric("العينات الملحوظة (< p)", f"{flagged_count} / {len(results_df)}")
+
+        st.subheader(f"Genomic Alignment Metrics ({aligner_choice})")
+        st.dataframe(results_df, use_container_width=True)
+
+        st.subheader("مقارنة معدلات المحاذاة والتطابق الفريد")
+        chart_df = results_df.set_index("Sample_ID")[["Alignment_Rate (%)", "Uniquely_Mapped (%)"]]
+        st.bar_chart(chart_df)
 
     csv_bytes = results_df.to_csv(index=False).encode("utf-8")
     st.download_button(
