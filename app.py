@@ -58,15 +58,6 @@ uploaded_file = st.sidebar.file_uploader(
 
 def load_or_generate_metrics(file_obj, p_thresh: float, seed_offset: int = 0) -> tuple[pd.DataFrame, str]:
     rng = np.random.default_rng(42 + seed_offset)
-
-    if file_obj is not None:
-        file_name = file_obj.name.lower()
-        sep = "\t" if file_name.endswith(".tsv") else ","
-        try:
-            file_obj.seek(0)
-            user_df = pd.read_csv(file_obj, sep=sep)
-        except Exception:
-            try:
              if file_obj is not None:
             file_name = file_obj.name.lower()
             default_sep = "\t" if file_name.endswith(".tsv") else ","
