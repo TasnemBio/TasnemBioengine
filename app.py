@@ -67,7 +67,7 @@ if file_obj is not None:
 
             for enc in ("utf-8", "utf-8-sig", "utf-16", "utf-16-le", "utf-16-be", "cp1252", "latin1"):
                 try:
-            decoded_text = raw_bytes.decode(enc)
+decoded_text = raw_bytes.decode(enc)
                 except Exception:
                     continue
 
