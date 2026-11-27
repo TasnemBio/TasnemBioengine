@@ -67,12 +67,36 @@ def load_or_generate_metrics(file_obj, p_thresh: float, seed_offset: int = 0) ->
             user_df = pd.read_csv(file_obj, sep=sep)
         except Exception:
             try:
-                file_obj.seek(0)
-                user_df = pd.read_csv(file_obj, sep=None, engine="python")
-            except Exception as exc:
-                st.warning(f"تعذرت قراءة الملف المرفوع بدقة ({exc}). التحويل إلى بيانات الاختبار.")
-                user_df = pd.DataFrame()
+             if file_obj is not None:
+            file_name = file_obj.name.lower()
+            default_sep = "\t" if file_name.endswith(".tsv") else ","
+            raw_bytes = file_obj.getvalue()
+            user_df = pd.DataFrame()
+            read_ok = False
 
+            for enc in ("utf-8", "utf-8-sig", "utf-16", "utf-16-le", "utf-16-be", "cp1252", "latin1"):
+                try:
+                    decoded_text = raw_bytes.decode(enc)
+                except Exception:
+                    continue
+
+                for sep_try in (default_sep, "\t", ",", ";", None):
+                    try:
+                        from io import StringIO
+                        buf = StringIO(decoded_text)
+                        df_try = pd.read_csv(buf, sep=None, engine="python") if sep_try is None else pd.read_csv(buf, sep=sep_try)
+                        if not df_try.empty and df_try.shape[1] >= 1:
+                            user_df = df_try
+                            read_ok = True
+                            break
+                    except Exception:
+                        continue
+                if read_ok:
+                    break
+
+            if not read_ok:
+                st.warning("تعذرت قراءة الملف المرفوع بأي ترميز نصي قياسي. التحويل إلى بيانات الاختبار.")
+                user_df = pd.DataFrame()
         if not user_df.empty:
             user_df.columns = [str(c).strip() for c in user_df.columns]
             id_col = user_df.columns[0]
